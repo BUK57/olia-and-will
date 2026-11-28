@@ -8,14 +8,14 @@ UID:olia-and-will-wedding-20270509@olia-and-will.com
 DTSTAMP:20261128T120000Z
 DTSTART:20270509T120000Z
 DTEND:20270509T220000Z
-SUMMARY:Olia & Will's wedding
+SUMMARY:Olia & Will's Wedding 🎉
 LOCATION:Convocation House & Chancellor's Court\, Bodleian Library\, Broad Street\, Oxford OX1 3BG
 DESCRIPTION:Ceremony at 1pm. Details and RSVP: https://olia-and-will.com
 URL:https://olia-and-will.com
 BEGIN:VALARM
 TRIGGER:-P1D
 ACTION:DISPLAY
-DESCRIPTION:Olia & Will's wedding is tomorrow
+DESCRIPTION:Olia & Will's Wedding is tomorrow 🎉
 END:VALARM
 END:VEVENT
 END:VCALENDAR

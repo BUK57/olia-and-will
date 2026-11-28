@@ -198,7 +198,7 @@
     min-width: 240px; display: grid; padding: 6px 0; text-align: left;
     background: var(--vellum); border: 1px solid var(--gold); box-shadow: 0 18px 40px -18px rgba(74,53,35,.5);
   }
-  .addcal__menu[hidden] { display: none; }
+  .addcal[hidden], .addcal__menu[hidden] { display: none; }
   .addcal__menu a { padding: .75rem 1.3rem; text-decoration: none; color: var(--navy); font-family: var(--display); font-size: 1.25rem; }
   .addcal__menu a:hover, .addcal__menu a:focus-visible { background: var(--parchment-deep); outline: none; }
 
@@ -409,15 +409,6 @@
         <div><b id="cd-hours">—</b><span>Hours</span></div>
         <div><b id="cd-mins">—</b><span>Minutes</span></div>
       </div>
-
-      <div class="addcal reveal">
-        <button class="addcal__btn" id="addcal-btn" type="button" aria-expanded="false" aria-controls="addcal-menu">Add to calendar</button>
-        <div class="addcal__menu" id="addcal-menu" hidden>
-          <a href="wedding.ics">Apple Calendar</a>
-          <a href="https://calendar.google.com/calendar/render?action=TEMPLATE&amp;text=Olia%20%26%20Will%27s%20wedding&amp;dates=20270509T120000Z%2F20270509T220000Z&amp;details=Ceremony%20at%201pm.%20Details%20and%20RSVP%3A%20https%3A%2F%2Folia-and-will.com&amp;location=Convocation%20House%20%26%20Chancellor%27s%20Court%2C%20Bodleian%20Library%2C%20Broad%20Street%2C%20Oxford%20OX1%203BG" target="_blank" rel="noopener">Google Calendar</a>
-          <a href="https://outlook.live.com/calendar/0/action/compose?subject=Olia%20%26%20Will%27s%20wedding&amp;startdt=2027-05-09T12%3A00%3A00Z&amp;enddt=2027-05-09T22%3A00%3A00Z&amp;body=Ceremony%20at%201pm.%20Details%20and%20RSVP%3A%20https%3A%2F%2Folia-and-will.com&amp;location=Convocation%20House%20%26%20Chancellor%27s%20Court%2C%20Bodleian%20Library%2C%20Broad%20Street%2C%20Oxford%20OX1%203BG" target="_blank" rel="noopener">Outlook</a>
-        </div>
-      </div>
     </div>
   </section>
 
@@ -514,6 +505,14 @@
       <div class="thanks" id="rsvp-thanks" hidden>
         <h3></h3>
         <p></p>
+        <div class="addcal" id="addcal" hidden>
+          <button class="addcal__btn" id="addcal-btn" type="button" aria-expanded="false" aria-controls="addcal-menu">Add to calendar</button>
+          <div class="addcal__menu" id="addcal-menu" hidden>
+            <a href="wedding.ics">Apple Calendar</a>
+            <a href="https://calendar.google.com/calendar/render?action=TEMPLATE&amp;text=Olia%20%26%20Will%27s%20Wedding%20%F0%9F%8E%89&amp;dates=20270509T120000Z%2F20270509T220000Z&amp;details=Ceremony%20at%201pm.%20Details%20and%20RSVP%3A%20https%3A%2F%2Folia-and-will.com&amp;location=Convocation%20House%20%26%20Chancellor%27s%20Court%2C%20Bodleian%20Library%2C%20Broad%20Street%2C%20Oxford%20OX1%203BG" target="_blank" rel="noopener">Google Calendar</a>
+            <a href="https://outlook.live.com/calendar/0/action/compose?subject=Olia%20%26%20Will%27s%20Wedding%20%F0%9F%8E%89&amp;startdt=2027-05-09T12%3A00%3A00Z&amp;enddt=2027-05-09T22%3A00%3A00Z&amp;body=Ceremony%20at%201pm.%20Details%20and%20RSVP%3A%20https%3A%2F%2Folia-and-will.com&amp;location=Convocation%20House%20%26%20Chancellor%27s%20Court%2C%20Bodleian%20Library%2C%20Broad%20Street%2C%20Oxford%20OX1%203BG" target="_blank" rel="noopener">Outlook</a>
+          </div>
+        </div>
       </div>
       <p class="note">Just a reminder that this is an adults&#8209;only&nbsp;wedding.<br>Thanks for understanding!</p>
     </div>
@@ -595,6 +594,7 @@
         + (PREVIEW ? " (This is a preview, so nothing was sent.)" : "");
       form.hidden = true;
       thanks.hidden = false;
+      document.getElementById("addcal").hidden = !attending;
       thanks.scrollIntoView({ behavior: "smooth", block: "center" });
     } catch (err) {
       statusEl.textContent = "Sorry, your RSVP didn’t go through. Please check your connection and try again.";
