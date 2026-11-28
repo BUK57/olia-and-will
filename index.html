@@ -636,16 +636,44 @@
     plusField.querySelector("input").disabled = !on;
   }
 
-  async function findInvite() {
-    if (PREVIEW) return location.hash === "#invite-demo" ? SAMPLE_INVITE : null;
-    if (!inviteCode || !RSVP_ENDPOINT) return null;
+  // Names can travel in the link itself (?invite=CODE&to=Anna,Tom&plus=1), so the greeting
+  // and RSVP rows appear instantly. The code is still checked by the script, which always uses
+  // the names from the Sheet when saving a reply.
+  const linkParams = new URLSearchParams(location.search);
+  const CACHE_KEY = "invite:" + inviteCode;
+
+  function inviteFromLink() {
+    const to = (linkParams.get("to") || "").split(",").map(s => s.trim()).filter(Boolean).slice(0, 8);
+    if (!inviteCode || !to.length) return null;
+    return { code: inviteCode, guests: to, name: joinNames(to), plusOne: linkParams.get("plus") === "1", replied: false };
+  }
+
+  // Remembered from an earlier visit on this device (for links without names)
+  function inviteFromCache() {
+    try {
+      const v = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
+      return v && v.code === inviteCode && Array.isArray(v.guests) && v.guests.length ? v : null;
+    } catch (err) { return null; }
+  }
+  function saveToCache(inv) { try { localStorage.setItem(CACHE_KEY, JSON.stringify(inv)); } catch (err) {} }
+  function forgetCache() { try { localStorage.removeItem(CACHE_KEY); } catch (err) {} }
+
+  // Returns the invitation, null if the code doesn't exist, or undefined if it couldn't check
+  async function lookupInvite() {
+    if (!inviteCode || !RSVP_ENDPOINT) return undefined;
     try {
       const res = await fetch(RSVP_ENDPOINT + "?invite=" + encodeURIComponent(inviteCode));
       const data = await res.json();
-      return data.ok && data.invite ? data.invite : null;
+      if (data.ok && data.invite) return data.invite;
+      return data.error ? null : undefined;
     } catch (err) {
-      return null;
+      return undefined;
     }
+  }
+
+  function showReplied() {
+    inviteNote.textContent = "You’ve already replied. Sending again will update your answer.";
+    inviteNote.hidden = false;
   }
 
   function useInvite(inv) {
@@ -656,43 +684,75 @@
     });
     heroGreeting.textContent = `Dear ${inv.name},`;
     heroGreeting.classList.remove("is-pending");
+    heroGreeting.hidden = false;
     const list = document.getElementById("party-list");
+    list.replaceChildren();
     inv.guests.forEach((g, i) => list.append(partyRow(g, "guest_" + i)));
-    if (inv.plusOne) {
-      list.append(partyRow("Your plus one", "plusone"));
-      plusField.hidden = false;
-      setPlusOne(false);
-    }
+    plusField.hidden = !inv.plusOne;
+    setPlusOne(false);
+    if (inv.plusOne) list.append(partyRow("Your plus one", "plusone"));
     document.getElementById("party").hidden = false;
     const code = document.getElementById("rsvp-invite");
     code.value = inv.code;
     code.disabled = false;
-    if (inv.replied) {
-      inviteNote.textContent = "You’ve already replied. Sending again will update your answer.";
-      inviteNote.hidden = false;
-    }
+    inviteNote.hidden = true;
+    if (inv.replied) showReplied();
+  }
+
+  // Back to the general form (e.g. the code isn't on the guest list)
+  function clearInvite(message) {
+    invite = null;
+    form.querySelectorAll(".generic-only").forEach(el => {
+      el.hidden = false;
+      el.querySelectorAll("input, textarea").forEach(i => { i.disabled = false; });
+    });
+    document.getElementById("party").hidden = true;
+    document.getElementById("party-list").replaceChildren();
+    plusField.hidden = true;
+    setPlusOne(false);
+    const code = document.getElementById("rsvp-invite");
+    code.value = "";
+    code.disabled = true;
+    heroGreeting.hidden = true;
+    inviteNote.textContent = message;
+    inviteNote.hidden = false;
   }
 
   const heroGreeting = document.getElementById("hero-greeting");
   (async () => {
-    if (!inviteCode && !(PREVIEW && location.hash === "#invite-demo")) return;
-    // Hold the greeting's space in the hero straight away, then fill in the names
-    heroGreeting.classList.add("is-pending");
-    heroGreeting.hidden = false;
+    if (PREVIEW) {
+      if (location.hash === "#invite-demo") useInvite(SAMPLE_INVITE);
+      return;
+    }
+    if (!inviteCode) return;
+
+    // 1) Show names straight away if the link (or this device) already has them
+    const quick = inviteFromLink() || inviteFromCache();
     const loading = document.getElementById("invite-loading");
-    form.hidden = true;
-    loading.hidden = false;
-    const inv = await findInvite();
+    if (quick) {
+      useInvite(quick);
+    } else {
+      heroGreeting.classList.add("is-pending");   // hold the greeting's space so nothing jumps
+      heroGreeting.hidden = false;
+      form.hidden = true;
+      loading.hidden = false;
+    }
+
+    // 2) Check with the guest list in the background
+    const fresh = await lookupInvite();
     loading.hidden = true;
     form.hidden = false;
-    if (inv) {
-      useInvite(inv);
-    } else {
-      heroGreeting.hidden = true;
-    }
-    if (!inv && inviteCode) {
-      inviteNote.textContent = "We couldn’t find that invitation link, but you can still RSVP below.";
-      inviteNote.hidden = false;
+    if (fresh) {
+      saveToCache(fresh);
+      const changed = !quick || fresh.guests.join("|") !== quick.guests.join("|") || fresh.plusOne !== quick.plusOne;
+      const answered = document.querySelector("#party-list input:checked");
+      if (changed && !answered) useInvite(fresh);
+      else if (fresh.replied) showReplied();
+    } else if (fresh === null) {
+      forgetCache();
+      clearInvite("We couldn’t find that invitation link, but you can still RSVP below.");
+    } else if (!quick) {
+      clearInvite("We couldn’t load your invitation just now, but you can still RSVP below.");
     }
   })();
 
