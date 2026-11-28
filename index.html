@@ -256,7 +256,6 @@
     transition: background .4s, color .4s, outline-offset .4s;
   }
   .btn:hover, .btn:focus-visible { background: var(--oak); border-color: var(--oak); outline-offset: 7px; }
-  .note { margin-top: 2rem !important; font-style: italic; color: var(--ink-soft); font-size: 1.02rem; }
 
   /* RSVP form */
   .rsvp-form { max-width: 440px; margin: 2.2rem auto 0; text-align: left; display: grid; gap: 1.4rem; }
@@ -278,7 +277,8 @@
   .choice label:hover span { border-color: var(--oak); }
   .choice input:checked + span { background: var(--navy); border-color: var(--navy); color: var(--vellum); }
   .choice input:focus-visible + span { outline: 2px solid var(--gold); outline-offset: 3px; }
-  .field { display: grid; min-width: 0; }
+  .field { display: grid; min-width: 0; transition: opacity .3s; }
+  .field.is-off { opacity: .35; }
   .field label small { font-size: 1rem; text-transform: none; letter-spacing: 0; font-style: italic; color: var(--ink-soft); }
   .field input, .field textarea {
     width: 100%; font: inherit; font-size: 1.1rem; color: var(--ink); background: transparent;
@@ -293,7 +293,7 @@
   .form-status:empty { display: none; }
   .thanks { margin-top: 2rem; }
   /* after sending: show only the thank-you message */
-  .card.is-done .rsvp-intro, .card.is-done .note { display: none; }
+  .card.is-done .rsvp-intro { display: none; }
   .card.is-done .thanks { margin-top: 0; }
   .card.is-done .thanks h3 { font-size: clamp(2.2rem, 6vw, 2.8rem); font-weight: 300; }
   .thanks h3 { font-family: var(--display); font-weight: 400; font-size: 1.9rem; color: var(--navy); margin: 0 0 .5rem; }
@@ -499,7 +499,6 @@
           </div>
         </div>
       </div>
-      <p class="note">Just a reminder that this is an adults&#8209;only&nbsp;wedding.<br>Thanks for understanding!</p>
     </div>
   </section>
 
@@ -571,7 +570,11 @@
 
   form.addEventListener("change", () => {
     const declining = form.elements.attending.value === "No";
-    form.querySelectorAll(".if-yes").forEach(el => { el.hidden = declining; });
+    // Dim (not hide) yes-only fields, so the form keeps its size and the page doesn't jump
+    form.querySelectorAll(".if-yes").forEach(el => {
+      el.classList.toggle("is-off", declining);
+      el.querySelectorAll("input, textarea").forEach(i => { i.disabled = declining; });
+    });
   });
 
   form.addEventListener("submit", async e => {
