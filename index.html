@@ -261,7 +261,7 @@
 
   /* RSVP form */
   .rsvp-form { max-width: 440px; margin: 2.2rem auto 0; text-align: left; display: grid; gap: 1.4rem; }
-  .rsvp-form [hidden], .thanks[hidden] { display: none !important; }
+  .rsvp-form[hidden], .rsvp-form [hidden], .thanks[hidden] { display: none !important; }
   .rsvp-form .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
   .choice { border: 0; padding: 0; margin: 0; min-width: 0; }
   .choice legend, .field label {
@@ -597,6 +597,7 @@
         + (PREVIEW ? " (This is a preview, so nothing was sent.)" : "");
       form.hidden = true;
       thanks.hidden = false;
+      thanks.scrollIntoView({ behavior: "smooth", block: "center" });
     } catch (err) {
       statusEl.textContent = "Sorry, your RSVP didn’t go through. Please check your connection and try again.";
       sendBtn.disabled = false; sendBtn.textContent = "Send RSVP";
