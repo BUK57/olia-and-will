@@ -208,9 +208,9 @@
   .addcal__btn::after { content: "▾"; margin-left: .7em; letter-spacing: 0; }
   .addcal__btn:hover, .addcal__btn:focus-visible, .addcal__btn[aria-expanded="true"] { background: var(--navy); color: var(--vellum); }
   .addcal__btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+  /* opens inside the card (pushing it taller) so it can never be cut off by the section edge */
   .addcal__menu {
-    position: absolute; top: calc(100% + 8px); left: 50%; transform: translateX(-50%); z-index: 20;
-    min-width: 240px; display: grid; padding: 6px 0; text-align: left;
+    margin-top: 10px; display: grid; padding: 6px 0; text-align: left;
     background: var(--vellum); border: 1px solid var(--gold); box-shadow: 0 18px 40px -18px rgba(74,53,35,.5);
   }
   .addcal[hidden], .addcal__menu[hidden] { display: none; }
@@ -593,7 +593,11 @@
   const calBtn = document.getElementById("addcal-btn");
   const calMenu = document.getElementById("addcal-menu");
   function setCal(open) { calMenu.hidden = !open; calBtn.setAttribute("aria-expanded", String(open)); }
-  calBtn.addEventListener("click", e => { e.stopPropagation(); setCal(calMenu.hidden); });
+  calBtn.addEventListener("click", e => {
+    e.stopPropagation();
+    setCal(calMenu.hidden);
+    if (!calMenu.hidden) calMenu.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  });
   calMenu.addEventListener("click", () => setCal(false));
   document.addEventListener("click", e => { if (!calMenu.hidden && !calMenu.contains(e.target)) setCal(false); });
   document.addEventListener("keydown", e => { if (e.key === "Escape" && !calMenu.hidden) { setCal(false); calBtn.focus(); } });
