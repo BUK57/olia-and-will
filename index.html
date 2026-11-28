@@ -111,10 +111,14 @@
   }
   .hero__cta:hover, .hero__cta:focus-visible { background: var(--gold-light); color: var(--navy); }
   .scrollcue {
-    position: absolute; bottom: 34px; left: 50%; transform: translateX(-50%);
-    color: var(--oak); font-size: .7rem; letter-spacing: .35em; text-transform: uppercase; text-decoration: none;
-    display: flex; flex-direction: column; align-items: center; gap: 6px; opacity: .75;
+    position: absolute; bottom: 64px; left: 50%; transform: translateX(-50%);
+    color: var(--vellum); font-size: .78rem; letter-spacing: .35em; text-transform: uppercase; text-decoration: none;
+    text-shadow: 0 1px 10px rgba(20,16,12,.9), 0 0 2px rgba(20,16,12,.6);
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
   }
+  .scrollcue::after { box-shadow: 0 0 6px rgba(20,16,12,.7); }
+  .scrollcue:hover, .scrollcue:focus-visible { color: var(--gold-light); }
+  @media (max-height: 760px) { .scrollcue { display: none; } }
   .scrollcue::after { content: ""; width: 1px; height: 34px; background: currentColor; animation: drip 2.4s ease-in-out infinite; transform-origin: top; }
   @keyframes drip { 0%,100% { transform: scaleY(.3); } 50% { transform: scaleY(1); } }
 
@@ -179,6 +183,45 @@
     font-size: .74rem; letter-spacing: .28em; text-transform: uppercase; color: var(--parchment);
   }
   .gallery figure::after { content: ""; position: absolute; inset: 8px; border: 1px solid rgba(205,179,122,.35); pointer-events: none; }
+
+  /* Add to calendar */
+  .addcal { position: relative; display: inline-block; margin-top: 2.4rem; }
+  .addcal__btn {
+    font-family: var(--body); font-size: .8rem; letter-spacing: .3em; text-transform: uppercase; white-space: nowrap;
+    color: var(--navy); background: transparent; border: 1px solid var(--navy); padding: .9rem 2.2rem; cursor: pointer;
+    transition: background .3s, color .3s;
+  }
+  .addcal__btn::after { content: "▾"; margin-left: .7em; letter-spacing: 0; }
+  .addcal__btn:hover, .addcal__btn:focus-visible, .addcal__btn[aria-expanded="true"] { background: var(--navy); color: var(--vellum); }
+  .addcal__btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+  .addcal__menu {
+    position: absolute; top: calc(100% + 8px); left: 50%; transform: translateX(-50%); z-index: 20;
+    min-width: 240px; display: grid; padding: 6px 0; text-align: left;
+    background: var(--vellum); border: 1px solid var(--gold); box-shadow: 0 18px 40px -18px rgba(74,53,35,.5);
+  }
+  .addcal__menu[hidden] { display: none; }
+  .addcal__menu a { padding: .75rem 1.3rem; text-decoration: none; color: var(--navy); font-family: var(--display); font-size: 1.25rem; }
+  .addcal__menu a:hover, .addcal__menu a:focus-visible { background: var(--parchment-deep); outline: none; }
+
+  /* ---------- TRAVEL & STAY ---------- */
+  #travel { padding-bottom: clamp(24px, 5vw, 56px); }
+  .travel { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(32px, 6vw, 72px); margin-top: 3rem; text-align: left; }
+  .travel > div { min-width: 0; }
+  .travel h3 {
+    font-family: var(--body); font-weight: 400; font-size: .78rem; letter-spacing: .36em; text-transform: uppercase;
+    color: var(--gold); margin: 0 0 1.2rem; padding-bottom: .8rem; border-bottom: 1px solid rgba(168,132,63,.4);
+  }
+  .travel h4 { font-family: var(--display); font-weight: 500; font-size: 1.4rem; color: var(--navy); margin: 0 0 .3rem; }
+  .travel p { margin: 0 0 1.6rem; color: var(--ink-soft); }
+  .travel p:last-child { margin-bottom: 0; }
+  .travel a { color: var(--oak); text-decoration-color: var(--gold-light); text-underline-offset: 3px; }
+  .hotels { list-style: none; margin: 0 0 1.6rem; padding: 0; display: grid; gap: 1.1rem; }
+  .hotels li { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding-bottom: 1.1rem; border-bottom: 1px dotted rgba(168,132,63,.45); }
+  .hotels li > div { min-width: 0; }
+  .hotels b { display: block; font-family: var(--display); font-weight: 500; font-size: 1.35rem; color: var(--navy); }
+  .hotels span { font-size: 1rem; color: var(--ink-soft); font-style: italic; }
+  .hotels .walk { flex: none; font-size: .72rem; letter-spacing: .2em; text-transform: uppercase; color: var(--oak); font-style: normal; white-space: nowrap; }
+  .travel .tip { font-style: italic; font-size: 1.02rem; }
 
   /* ---------- RSVP ---------- */
   .rsvp { position: relative; isolation: isolate; overflow: hidden; }
@@ -280,6 +323,8 @@
     .gallery figure:nth-child(1) { grid-column: span 2; grid-row: span 2; }
     .gallery figure:nth-child(6) { grid-column: span 2; }
     .gallery figcaption { font-size: .62rem; letter-spacing: .18em; padding: 2rem .7rem .6rem; }
+    .travel { grid-template-columns: 1fr; margin-top: 2rem; }
+    .scrollcue { bottom: 44px; }
     .countdown div { min-width: 0; }
     .card .corner { width: 18px; height: 18px; }
     .btn { padding: 1.05rem 1.8rem; letter-spacing: .26em; }
@@ -366,6 +411,15 @@
         <div><b id="cd-hours">—</b><span>Hours</span></div>
         <div><b id="cd-mins">—</b><span>Minutes</span></div>
       </div>
+
+      <div class="addcal reveal">
+        <button class="addcal__btn" id="addcal-btn" type="button" aria-expanded="false" aria-controls="addcal-menu">Add to calendar</button>
+        <div class="addcal__menu" id="addcal-menu" hidden>
+          <a href="wedding.ics">Apple Calendar</a>
+          <a href="https://calendar.google.com/calendar/render?action=TEMPLATE&amp;text=Olia%20%26%20Will%27s%20wedding&amp;dates=20270509T120000Z%2F20270509T220000Z&amp;details=Ceremony%20at%201pm.%20Details%20and%20RSVP%3A%20https%3A%2F%2Folia-and-will.com&amp;location=Convocation%20House%20%26%20Chancellor%27s%20Court%2C%20Bodleian%20Library%2C%20Broad%20Street%2C%20Oxford%20OX1%203BG" target="_blank" rel="noopener">Google Calendar</a>
+          <a href="https://outlook.live.com/calendar/0/action/compose?subject=Olia%20%26%20Will%27s%20wedding&amp;startdt=2027-05-09T12%3A00%3A00Z&amp;enddt=2027-05-09T22%3A00%3A00Z&amp;body=Ceremony%20at%201pm.%20Details%20and%20RSVP%3A%20https%3A%2F%2Folia-and-will.com&amp;location=Convocation%20House%20%26%20Chancellor%27s%20Court%2C%20Bodleian%20Library%2C%20Broad%20Street%2C%20Oxford%20OX1%203BG" target="_blank" rel="noopener">Outlook</a>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -382,6 +436,37 @@
         <figure tabindex="0"><img src="images/schools-quad.jpg" alt="The Old Schools Quadrangle in honey-coloured stone" loading="lazy"><figcaption>Schools Quadrangle</figcaption></figure>
         <figure tabindex="0"><img src="images/radcliffe-camera.jpg" alt="The Radcliffe Camera dome" loading="lazy"><figcaption>Radcliffe Camera</figcaption></figure>
         <figure tabindex="0"><img src="images/hero-radcliffe.jpg" alt="Radcliffe Square seen from above, with the Bodleian beyond" loading="lazy"><figcaption>Radcliffe Square</figcaption></figure>
+      </div>
+    </div>
+  </section>
+
+  <section id="travel">
+    <div class="wrap center">
+      <p class="eyebrow reveal">Travel</p>
+      <h2 class="reveal">Getting there &amp; <em>where to stay</em></h2>
+      <div class="rule reveal" aria-hidden="true"><span>❦</span></div>
+
+      <div class="travel reveal">
+        <div>
+          <h3>Getting to Oxford</h3>
+          <h4>By train</h4>
+          <p>Trains from London take about an hour, with Great Western Railway from Paddington or Chiltern Railways from Marylebone. From Oxford station it’s about a 20&#8209;minute walk to the Bodleian, or a short taxi ride.</p>
+          <h4>By car</h4>
+          <p>Parking in central Oxford is very limited, and the streets around the Bodleian are mostly closed to traffic. The easiest option is one of Oxford’s <a href="https://www.oxfordshire.gov.uk/transport-and-travel/public-transport/park-and-ride" target="_blank" rel="noopener">Park &amp; Ride</a> sites, with regular buses into the city centre.</p>
+          <p>If you’d rather drive in, the closest large car park is <a href="https://www.google.com/maps/search/?api=1&query=Westgate+Car+Park+Oxford" target="_blank" rel="noopener">Westgate</a> on Thames Street, about a 15&#8209;minute walk away.</p>
+          <h4>Getting home</h4>
+          <p>We’ll share the finish time soon, so you can plan trains and taxis home.</p>
+        </div>
+        <div>
+          <h3>Where to stay</h3>
+          <ul class="hotels">
+            <li><div><b>Old Bank Hotel</b><span>High Street</span></div><a class="walk" href="https://www.google.com/maps/search/?api=1&query=Old+Bank+Hotel+Oxford" target="_blank" rel="noopener">5 min walk</a></li>
+            <li><div><b>The Randolph Hotel</b><span>Beaumont Street</span></div><a class="walk" href="https://www.google.com/maps/search/?api=1&query=Randolph+Hotel+Oxford" target="_blank" rel="noopener">5 min walk</a></li>
+            <li><div><b>Mercure Oxford Eastgate</b><span>High Street</span></div><a class="walk" href="https://www.google.com/maps/search/?api=1&query=Mercure+Oxford+Eastgate+Hotel" target="_blank" rel="noopener">7 min walk</a></li>
+            <li><div><b>Malmaison Oxford</b><span>In the old prison at Oxford Castle</span></div><a class="walk" href="https://www.google.com/maps/search/?api=1&query=Malmaison+Oxford" target="_blank" rel="noopener">12 min walk</a></li>
+          </ul>
+          <p class="tip">May is a busy time in Oxford, so we’d suggest booking early.</p>
+        </div>
       </div>
     </div>
   </section>
@@ -469,6 +554,15 @@
   const PREVIEW = false;
 
   document.body.classList.remove("no-js");
+
+  // Add to calendar menu
+  const calBtn = document.getElementById("addcal-btn");
+  const calMenu = document.getElementById("addcal-menu");
+  function setCal(open) { calMenu.hidden = !open; calBtn.setAttribute("aria-expanded", String(open)); }
+  calBtn.addEventListener("click", e => { e.stopPropagation(); setCal(calMenu.hidden); });
+  calMenu.addEventListener("click", () => setCal(false));
+  document.addEventListener("click", e => { if (!calMenu.hidden && !calMenu.contains(e.target)) setCal(false); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && !calMenu.hidden) { setCal(false); calBtn.focus(); } });
 
   // RSVP form, sent to the Google Sheet
   const form = document.getElementById("rsvp-form");
