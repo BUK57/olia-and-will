@@ -1,19 +1,52 @@
 /**
  * RSVP receiver for olia-and-will.com
  *
- * Paste this into a Google Sheet: Extensions → Apps Script.
- * Then Deploy → New deployment → Web app
- *   Execute as: Me
- *   Who has access: Anyone
- * Copy the Web app URL into RSVP_ENDPOINT in index.html.
+ * Paste this into the RSVP Google Sheet: Extensions → Apps Script.
+ * To update an existing deployment (keeps the same URL):
+ *   Deploy → Manage deployments → pencil icon → Version: New version → Deploy
  *
- * Each RSVP is added as a row on the "RSVPs" tab, and (if NOTIFY_BY_EMAIL
- * is true) emailed to the Google account that owns this script.
+ * Two kinds of RSVP arrive here:
+ *  1. General link: one row on the "RSVPs" tab.
+ *  2. Personal invite link (?invite=CODE): one row on the "Invite replies" tab,
+ *     and that invitation's row on the planning sheet's "Invites" tab is updated
+ *     (Replied, Coming, Not coming, Headcount, Email, Note).
+ *
+ * The page also asks this script (doGet with ?invite=CODE) for one invitation's
+ * names, so the guest list itself never sits on the public website.
  */
 
+// The planning spreadsheet that holds the "Invites" tab (the long ID in its URL).
+const PLANNING_SHEET_ID = 'PASTE_PLANNING_SHEET_ID_HERE';
+const INVITES_TAB = 'Invites';
+
 const SHEET_NAME = 'RSVPs';
+const INVITE_REPLIES_TAB = 'Invite replies';
 const NOTIFY_BY_EMAIL = true;
+
 const HEADERS = ['Received', 'Attending', 'Name', 'Email', 'Also coming', 'Dietary needs', 'Note'];
+const INVITE_HEADERS = ['Received', 'Invite', 'Invitation for', 'Coming', 'Not coming', 'Headcount', 'Email', 'Note'];
+
+// Invites tab columns (1-based): A Code, B Group, C Guests, D Plus one,
+// E Link, F Replied, G Coming, H Not coming, I Headcount, J Email, K Note
+const COL = { code: 1, guests: 3, plusOne: 4, replied: 6 };
+
+/* ---------------- Lookups (GET) ---------------- */
+
+function doGet(e) {
+  const code = String((e && e.parameter && e.parameter.invite) || '').trim().toLowerCase();
+  if (!code) return json_({ ok: true, message: 'RSVP form is connected.' });
+
+  const found = findInvite_(code);
+  if (!found) return json_({ ok: false, error: 'Invitation not found' });
+
+  const inv = found.invite;
+  return json_({
+    ok: true,
+    invite: { code: inv.code, name: inv.name, guests: inv.guests, plusOne: inv.plusOne, replied: inv.replied }
+  });
+}
+
+/* ---------------- Replies (POST) ---------------- */
 
 function doPost(e) {
   const p = (e && e.parameter) || {};
@@ -21,32 +54,10 @@ function doPost(e) {
   // Spam trap: real guests never fill this hidden field.
   if (p['bot-field']) return json_({ ok: true });
 
-  if (!p.name || !p.attending) return json_({ ok: false, error: 'Missing name or answer' });
-
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
-    const sheet = getSheet_();
-    const row = [
-      new Date(),
-      clean_(p.attending),
-      clean_(p.name),
-      clean_(p.email),
-      clean_(p.other_guests),
-      clean_(p.dietary),
-      clean_(p.message)
-    ];
-    sheet.appendRow(row);
-
-    if (NOTIFY_BY_EMAIL) {
-      const coming = p.attending === 'Yes' ? 'is coming' : 'can’t make it';
-      MailApp.sendEmail({
-        to: Session.getEffectiveUser().getEmail(),
-        subject: `RSVP: ${clean_(p.name)} ${coming}`,
-        body: HEADERS.map((h, i) => `${h}: ${row[i] || '—'}`).join('\n')
-      });
-    }
-    return json_({ ok: true });
+    return p.invite ? saveInviteReply_(p) : saveGeneralReply_(p);
   } catch (err) {
     return json_({ ok: false, error: String(err) });
   } finally {
@@ -54,21 +65,105 @@ function doPost(e) {
   }
 }
 
-// Visiting the Web app URL in a browser shows this, so you can check it's live.
-function doGet() {
-  return json_({ ok: true, message: 'RSVP form is connected.' });
+function saveGeneralReply_(p) {
+  if (!p.name || !p.attending) return json_({ ok: false, error: 'Missing name or answer' });
+
+  const sheet = getTab_(SpreadsheetApp.getActiveSpreadsheet(), SHEET_NAME, HEADERS);
+  const row = [new Date(), clean_(p.attending), clean_(p.name), clean_(p.email),
+               clean_(p.other_guests), clean_(p.dietary), clean_(p.message)];
+  sheet.appendRow(row);
+
+  notify_(`RSVP: ${clean_(p.name)} ${p.attending === 'Yes' ? 'is coming' : 'can’t make it'}`,
+          HEADERS.map((h, i) => `${h}: ${row[i] || '—'}`).join('\n'));
+  return json_({ ok: true });
 }
 
-function getSheet_() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  let sheet = ss.getSheetByName(SHEET_NAME);
-  if (!sheet) sheet = ss.insertSheet(SHEET_NAME);
+function saveInviteReply_(p) {
+  const found = findInvite_(String(p.invite).trim().toLowerCase());
+  if (!found) return json_({ ok: false, error: 'Invitation not found' });
+  const inv = found.invite;
+
+  // Work out who is coming from the invitation's own guest list, not from names sent by the page.
+  const coming = [], notComing = [];
+  inv.guests.forEach((g, i) => {
+    const answer = p['guest_' + i];
+    if (answer === 'Yes') coming.push(g);
+    else if (answer === 'No') notComing.push(g);
+  });
+  if (coming.length + notComing.length !== inv.guests.length) {
+    return json_({ ok: false, error: 'Please answer for everyone on the invitation' });
+  }
+  if (inv.plusOne && p.plusone === 'Yes') {
+    const guestName = clean_(p.plusone_name);
+    coming.push(guestName ? `${guestName} (guest of ${inv.name})` : `Guest of ${inv.name}`);
+  }
+
+  const now = new Date();
+  const comingText = coming.join(', ');
+  const notComingText = notComing.join(', ');
+
+  // 1) Log the reply in this (RSVP) spreadsheet.
+  const log = getTab_(SpreadsheetApp.getActiveSpreadsheet(), INVITE_REPLIES_TAB, INVITE_HEADERS);
+  log.appendRow([now, inv.code, inv.name, comingText, notComingText, coming.length, clean_(p.email), clean_(p.message)]);
+
+  // 2) Update the invitation's status on the planning sheet (latest reply wins).
+  found.sheet.getRange(found.row, COL.replied, 1, 6)
+    .setValues([[now, comingText, notComingText, coming.length, clean_(p.email), clean_(p.message)]]);
+
+  notify_(`RSVP: ${inv.name}, ${coming.length} coming`,
+          [`Invitation: ${inv.name} (${inv.code})`, `Coming: ${comingText || '—'}`,
+           `Not coming: ${notComingText || '—'}`, `Email: ${clean_(p.email) || '—'}`,
+           `Note: ${clean_(p.message) || '—'}`].join('\n'));
+  return json_({ ok: true, coming: coming.length });
+}
+
+/* ---------------- Helpers ---------------- */
+
+function findInvite_(code) {
+  if (!/^[a-z0-9]{4,12}$/.test(code)) return null;
+  const sheet = SpreadsheetApp.openById(PLANNING_SHEET_ID).getSheetByName(INVITES_TAB);
+  if (!sheet) return null;
+  const values = sheet.getRange(2, 1, Math.max(sheet.getLastRow() - 1, 1), 11).getDisplayValues();
+  for (let i = 0; i < values.length; i++) {
+    const r = values[i];
+    if (String(r[COL.code - 1]).trim().toLowerCase() !== code) continue;
+    const guests = String(r[COL.guests - 1]).split(',').map(s => s.trim()).filter(Boolean);
+    if (!guests.length) return null;
+    return {
+      sheet: sheet,
+      row: i + 2,
+      invite: {
+        code: code,
+        guests: guests,
+        name: joinNames_(guests),
+        plusOne: /^y/i.test(String(r[COL.plusOne - 1]).trim()),
+        replied: String(r[COL.replied - 1]).trim() !== ''
+      }
+    };
+  }
+  return null;
+}
+
+// "Anna" / "Anna & Tom" / "Anna, Tom & Sam"
+function joinNames_(names) {
+  if (names.length < 2) return names.join('');
+  return names.slice(0, -1).join(', ') + ' & ' + names[names.length - 1];
+}
+
+function getTab_(ss, name, headers) {
+  let sheet = ss.getSheetByName(name);
+  if (!sheet) sheet = ss.insertSheet(name);
   if (sheet.getLastRow() === 0) {
-    sheet.appendRow(HEADERS);
+    sheet.appendRow(headers);
     sheet.setFrozenRows(1);
-    sheet.getRange(1, 1, 1, HEADERS.length).setFontWeight('bold');
+    sheet.getRange(1, 1, 1, headers.length).setFontWeight('bold');
   }
   return sheet;
+}
+
+function notify_(subject, body) {
+  if (!NOTIFY_BY_EMAIL) return;
+  MailApp.sendEmail({ to: Session.getEffectiveUser().getEmail(), subject: subject, body: body });
 }
 
 // Trim, cap length, and stop text like "=SUM(...)" being treated as a formula.

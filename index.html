@@ -289,6 +289,15 @@
   .field input:focus, .field textarea:focus { outline: none; border-color: var(--gold); box-shadow: 0 1px 0 var(--gold); }
   .rsvp-form .btn { justify-self: center; margin-top: .4rem; cursor: pointer; font-family: var(--body); }
   .rsvp-form .btn:disabled { opacity: .6; cursor: wait; }
+  /* personal invitations */
+  .invite-greeting { margin: .7rem auto 0 !important; font-family: var(--display); font-style: italic; font-size: clamp(1.45rem, 4.4vw, 1.8rem); color: var(--oak); }
+  .invite-loading { margin: 2.4rem auto 0 !important; font-style: italic; color: var(--ink-soft); }
+  .invite-note { margin: 0 !important; text-align: center; font-style: italic; font-size: 1rem; color: var(--ink-soft); }
+  .party__list { display: grid; gap: 18px; }
+  .party__row { display: grid; gap: 8px; }
+  .party__name { font-family: var(--display); font-weight: 500; font-size: 1.35rem; line-height: 1.2; color: var(--navy); }
+  .party__opts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .choice .party__opts span { font-size: 1.05rem; padding: .6rem .5rem; }
   .form-status { margin: 0 !important; text-align: center; font-style: italic; color: #8a2c1d; }
   .form-status:empty { display: none; }
   .thanks { margin-top: 2rem; }
@@ -455,20 +464,32 @@
       <svg class="corner br" aria-hidden="true"><use href="#corner"/></svg>
       <div class="rsvp-intro">
         <p class="eyebrow">RSVP</p>
+        <p class="invite-greeting" id="invite-greeting" hidden></p>
         <h2>Can you make it?</h2>
         <div class="rule" aria-hidden="true"><span>❦</span></div>
         <p class="deadline">Please let us know by<br><em>Thursday, 31 December 2026</em></p>
       </div>
+      <p class="invite-loading" id="invite-loading" hidden>Finding your invitation…</p>
       <form class="rsvp-form" id="rsvp-form" name="rsvp" method="POST">
+        <input type="hidden" name="invite" id="rsvp-invite" disabled>
+        <p class="invite-note" id="invite-note" hidden></p>
         <p class="hp" aria-hidden="true"><label>Leave this empty <input name="bot-field" tabindex="-1" autocomplete="off"></label></p>
-        <fieldset class="choice">
+        <fieldset class="choice generic-only">
           <legend>Will you be there?</legend>
           <div class="choice__options">
             <label><input type="radio" id="rsvp-yes" name="attending" value="Yes" required><span>Yes, I’ll be there</span></label>
             <label><input type="radio" id="rsvp-no" name="attending" value="No"><span>Sorry, I can’t make it</span></label>
           </div>
         </fieldset>
-        <div class="field">
+        <fieldset class="choice party" id="party" hidden>
+          <legend>Will you be there?</legend>
+          <div class="party__list" id="party-list"></div>
+        </fieldset>
+        <div class="field is-off" id="plusone-field" hidden>
+          <label for="rsvp-plusone-name">Your plus one’s name <small>(optional)</small></label>
+          <input id="rsvp-plusone-name" name="plusone_name" disabled>
+        </div>
+        <div class="field generic-only">
           <label for="rsvp-name">Your name</label>
           <input id="rsvp-name" name="name" autocomplete="name" required>
         </div>
@@ -476,7 +497,7 @@
           <label for="rsvp-email">Email</label>
           <input id="rsvp-email" name="email" type="email" autocomplete="email" required>
         </div>
-        <div class="field if-yes">
+        <div class="field if-yes generic-only">
           <label for="rsvp-guests">Also coming <small>(optional)</small></label>
           <input id="rsvp-guests" name="other_guests" placeholder="Names of others on your invite">
         </div>
@@ -568,10 +589,106 @@
   const thanks = document.getElementById("rsvp-thanks");
   const sendBtn = form.querySelector("button[type=submit]");
 
-  form.addEventListener("change", () => {
+  // Personal invitation links: ?invite=CODE
+  const inviteCode = (new URLSearchParams(location.search).get("invite") || "").trim().toLowerCase();
+  const SAMPLE_INVITE = { code: "demo", name: "Alex & Tash", guests: ["Alex", "Tash"], plusOne: false, replied: false };
+  const inviteNote = document.getElementById("invite-note");
+  const plusField = document.getElementById("plusone-field");
+  let invite = null;
+
+  // "Anna" / "Anna & Tom" / "Anna, Tom & Sam"
+  function joinNames(names) {
+    return names.length < 2 ? names.join("") : names.slice(0, -1).join(", ") + " & " + names[names.length - 1];
+  }
+
+  function partyRow(label, name) {
+    const row = document.createElement("div");
+    row.className = "party__row";
+    row.setAttribute("role", "radiogroup");
+    row.setAttribute("aria-label", label);
+    const who = document.createElement("b");
+    who.className = "party__name";
+    who.textContent = label;
+    const opts = document.createElement("div");
+    opts.className = "party__opts";
+    [["Yes", "Coming"], ["No", "Can’t make it"]].forEach(([value, text], k) => {
+      const l = document.createElement("label");
+      const input = document.createElement("input");
+      input.type = "radio"; input.name = name; input.value = value;
+      if (k === 0) input.required = true;
+      const span = document.createElement("span");
+      span.textContent = text;
+      l.append(input, span);
+      opts.append(l);
+    });
+    row.append(who, opts);
+    return row;
+  }
+
+  function setPlusOne(on) {
+    plusField.classList.toggle("is-off", !on);
+    plusField.querySelector("input").disabled = !on;
+  }
+
+  async function findInvite() {
+    if (PREVIEW) return location.hash === "#invite-demo" ? SAMPLE_INVITE : null;
+    if (!inviteCode || !RSVP_ENDPOINT) return null;
+    try {
+      const res = await fetch(RSVP_ENDPOINT + "?invite=" + encodeURIComponent(inviteCode));
+      const data = await res.json();
+      return data.ok && data.invite ? data.invite : null;
+    } catch (err) {
+      return null;
+    }
+  }
+
+  function useInvite(inv) {
+    invite = inv;
+    form.querySelectorAll(".generic-only").forEach(el => {
+      el.hidden = true;
+      el.querySelectorAll("input, textarea").forEach(i => { i.disabled = true; });
+    });
+    const greeting = document.getElementById("invite-greeting");
+    greeting.textContent = `Dear ${inv.name},`;
+    greeting.hidden = false;
+    const list = document.getElementById("party-list");
+    inv.guests.forEach((g, i) => list.append(partyRow(g, "guest_" + i)));
+    if (inv.plusOne) {
+      list.append(partyRow("Your plus one", "plusone"));
+      plusField.hidden = false;
+      setPlusOne(false);
+    }
+    document.getElementById("party").hidden = false;
+    const code = document.getElementById("rsvp-invite");
+    code.value = inv.code;
+    code.disabled = false;
+    if (inv.replied) {
+      inviteNote.textContent = "You’ve already replied. Sending again will update your answer.";
+      inviteNote.hidden = false;
+    }
+  }
+
+  (async () => {
+    if (!inviteCode && !(PREVIEW && location.hash === "#invite-demo")) return;
+    const loading = document.getElementById("invite-loading");
+    form.hidden = true;
+    loading.hidden = false;
+    const inv = await findInvite();
+    loading.hidden = true;
+    form.hidden = false;
+    if (inv) {
+      useInvite(inv);
+    } else if (inviteCode) {
+      inviteNote.textContent = "We couldn’t find that invitation link, but you can still RSVP below.";
+      inviteNote.hidden = false;
+    }
+  })();
+
+  form.addEventListener("change", e => {
+    if (e.target.name === "plusone") setPlusOne(e.target.value === "Yes");
     const declining = form.elements.attending.value === "No";
     // Dim (not hide) yes-only fields, so the form keeps its size and the page doesn't jump
-    form.querySelectorAll(".if-yes").forEach(el => {
+    form.querySelectorAll(".if-yes:not([hidden])").forEach(el => {
       el.classList.toggle("is-off", declining);
       el.querySelectorAll("input, textarea").forEach(i => { i.disabled = declining; });
     });
@@ -581,8 +698,22 @@
     e.preventDefault();
     statusEl.textContent = "";
     const data = new FormData(form);
-    const attending = data.get("attending") === "Yes";
-    const first = String(data.get("name") || "").trim().split(/\s+/)[0];
+    let attending, heading, message;
+    if (invite) {
+      const coming = invite.guests.filter((g, i) => data.get("guest_" + i) === "Yes");
+      const plusComing = invite.plusOne && data.get("plusone") === "Yes";
+      attending = coming.length > 0 || plusComing;
+      heading = attending ? `Thank you, ${invite.name}!` : `Thanks for letting us know, ${invite.name}.`;
+      message = !attending ? "We’ll miss you, and we’ll be thinking of you on the day."
+        : (coming.length === invite.guests.length || coming.length === 0) ? "We’ve got your RSVP and can’t wait to celebrate with you."
+        : `We’ve got your RSVP and can’t wait to see ${joinNames(coming)} there.`;
+    } else {
+      attending = data.get("attending") === "Yes";
+      const first = String(data.get("name") || "").trim().split(/\s+/)[0];
+      heading = attending ? `Thank you, ${first}!` : `Thanks for letting us know, ${first}.`;
+      message = attending ? "We’ve got your RSVP and can’t wait to celebrate with you."
+        : "We’ll miss you, and we’ll be thinking of you on the day.";
+    }
     sendBtn.disabled = true; sendBtn.textContent = "Sending…";
     try {
       if (!PREVIEW) {
@@ -592,11 +723,8 @@
         const reply = await res.json();
         if (!reply.ok) throw new Error(reply.error || "Not saved");
       }
-      thanks.querySelector("h3").textContent = attending ? `Thank you, ${first}!` : `Thanks for letting us know, ${first}.`;
-      thanks.querySelector("p").textContent = (attending
-        ? "We’ve got your RSVP and can’t wait to celebrate with you."
-        : "We’ll miss you, and we’ll be thinking of you on the day.")
-        + (PREVIEW ? " (This is a preview, so nothing was sent.)" : "");
+      thanks.querySelector("h3").textContent = heading;
+      thanks.querySelector("p").textContent = message + (PREVIEW ? " (This is a preview, so nothing was sent.)" : "");
       form.hidden = true;
       thanks.hidden = false;
       document.getElementById("addcal").hidden = !attending;
