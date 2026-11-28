@@ -509,8 +509,8 @@
     }
   });
 
-  // Countdown to Sunday 9 May 2027 (UK time, BST = UTC+1)
-  const target = new Date("2027-05-09T12:00:00+01:00");
+  // Countdown to the ceremony: Sunday 9 May 2027, 1pm UK time (BST = UTC+1)
+  const target = new Date("2027-05-09T13:00:00+01:00");
   const d = document.getElementById("cd-days"), h = document.getElementById("cd-hours"), m = document.getElementById("cd-mins");
   function tick() {
     let ms = Math.max(0, target - new Date());
