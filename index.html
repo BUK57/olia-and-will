@@ -92,6 +92,13 @@
   @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
   .vault { width: 150px; height: auto; margin: 0 auto 1.4rem; color: var(--gold-light); }
   .hero .eyebrow { color: var(--gold-light); }
+  /* personal greeting on invitation links; space is held while the names load so nothing jumps */
+  .hero__greeting {
+    margin: 0 0 1.1rem; font-family: var(--display); font-style: italic; font-weight: 300;
+    font-size: clamp(1.6rem, 4.6vw, 2.3rem); color: var(--vellum); text-shadow: 0 2px 18px rgba(0,0,0,.45);
+    transition: opacity .8s ease;
+  }
+  .hero__greeting.is-pending { opacity: 0; }
   .names {
     font-family: var(--display); font-weight: 300; font-style: italic;
     font-size: clamp(3.6rem, 13vw, 8.5rem); line-height: .95; margin: .9rem 0 0; letter-spacing: .01em;
@@ -290,7 +297,6 @@
   .rsvp-form .btn { justify-self: center; margin-top: .4rem; cursor: pointer; font-family: var(--body); }
   .rsvp-form .btn:disabled { opacity: .6; cursor: wait; }
   /* personal invitations */
-  .invite-greeting { margin: .7rem auto 0 !important; font-family: var(--display); font-style: italic; font-size: clamp(1.45rem, 4.4vw, 1.8rem); color: var(--oak); }
   .invite-loading { margin: 2.4rem auto 0 !important; font-style: italic; color: var(--ink-soft); }
   .invite-note { margin: 0 !important; text-align: center; font-style: italic; font-size: 1rem; color: var(--ink-soft); }
   .party__list { display: grid; gap: 18px; }
@@ -381,6 +387,7 @@
   <div class="hero__frame" aria-hidden="true"></div>
   <div class="hero__inner">
     <svg class="vault" aria-hidden="true"><use href="#vault"/></svg>
+    <p class="hero__greeting" id="hero-greeting" hidden>&nbsp;</p>
     <p class="eyebrow">Save the Date</p>
     <h1 class="names">Olia <span class="amp">&amp;</span> Will</h1>
     <div class="rule" aria-hidden="true"><span>✦</span></div>
@@ -464,7 +471,6 @@
       <svg class="corner br" aria-hidden="true"><use href="#corner"/></svg>
       <div class="rsvp-intro">
         <p class="eyebrow">RSVP</p>
-        <p class="invite-greeting" id="invite-greeting" hidden></p>
         <h2>Can you make it?</h2>
         <div class="rule" aria-hidden="true"><span>❦</span></div>
         <p class="deadline">Please let us know by<br><em>Thursday, 31 December 2026</em></p>
@@ -648,9 +654,8 @@
       el.hidden = true;
       el.querySelectorAll("input, textarea").forEach(i => { i.disabled = true; });
     });
-    const greeting = document.getElementById("invite-greeting");
-    greeting.textContent = `Dear ${inv.name},`;
-    greeting.hidden = false;
+    heroGreeting.textContent = `Dear ${inv.name},`;
+    heroGreeting.classList.remove("is-pending");
     const list = document.getElementById("party-list");
     inv.guests.forEach((g, i) => list.append(partyRow(g, "guest_" + i)));
     if (inv.plusOne) {
@@ -668,8 +673,12 @@
     }
   }
 
+  const heroGreeting = document.getElementById("hero-greeting");
   (async () => {
     if (!inviteCode && !(PREVIEW && location.hash === "#invite-demo")) return;
+    // Hold the greeting's space in the hero straight away, then fill in the names
+    heroGreeting.classList.add("is-pending");
+    heroGreeting.hidden = false;
     const loading = document.getElementById("invite-loading");
     form.hidden = true;
     loading.hidden = false;
@@ -678,7 +687,10 @@
     form.hidden = false;
     if (inv) {
       useInvite(inv);
-    } else if (inviteCode) {
+    } else {
+      heroGreeting.hidden = true;
+    }
+    if (!inv && inviteCode) {
       inviteNote.textContent = "We couldn’t find that invitation link, but you can still RSVP below.";
       inviteNote.hidden = false;
     }
