@@ -111,14 +111,13 @@
   }
   .hero__cta:hover, .hero__cta:focus-visible { background: var(--gold-light); color: var(--navy); }
   .scrollcue {
-    position: absolute; bottom: 64px; left: 50%; transform: translateX(-50%);
+    width: fit-content; margin: 3rem auto 0; padding-left: .35em;
     color: var(--vellum); font-size: .78rem; letter-spacing: .35em; text-transform: uppercase; text-decoration: none;
     text-shadow: 0 1px 10px rgba(20,16,12,.9), 0 0 2px rgba(20,16,12,.6);
     display: flex; flex-direction: column; align-items: center; gap: 8px;
   }
   .scrollcue::after { box-shadow: 0 0 6px rgba(20,16,12,.7); }
   .scrollcue:hover, .scrollcue:focus-visible { color: var(--gold-light); }
-  @media (max-height: 760px) { .scrollcue { display: none; } }
   .scrollcue::after { content: ""; width: 1px; height: 34px; background: currentColor; animation: drip 2.4s ease-in-out infinite; transform-origin: top; }
   @keyframes drip { 0%,100% { transform: scaleY(.3); } 50% { transform: scaleY(1); } }
 
@@ -324,7 +323,6 @@
     .gallery figure:nth-child(6) { grid-column: span 2; }
     .gallery figcaption { font-size: .62rem; letter-spacing: .18em; padding: 2rem .7rem .6rem; }
     .travel { grid-template-columns: 1fr; margin-top: 2rem; }
-    .scrollcue { bottom: 44px; }
     .countdown div { min-width: 0; }
     .card .corner { width: 18px; height: 18px; }
     .btn { padding: 1.05rem 1.8rem; letter-spacing: .26em; }
@@ -376,8 +374,8 @@
     <p class="hero__date">Sunday · 9 May 2027</p>
     <p class="hero__place">Convocation House &amp; Chancellor’s Court<br>The Bodleian Library, Oxford</p>
     <a class="hero__cta" href="#rsvp">RSVP</a>
+    <a class="scrollcue" href="#the-day" aria-label="Scroll to details">Scroll</a>
   </div>
-  <a class="scrollcue" href="#the-day" aria-label="Scroll to details">Scroll</a>
 </header>
 
 <main>
