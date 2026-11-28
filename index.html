@@ -292,6 +292,10 @@
   .form-status { margin: 0 !important; text-align: center; font-style: italic; color: #8a2c1d; }
   .form-status:empty { display: none; }
   .thanks { margin-top: 2rem; }
+  /* after sending: show only the thank-you message */
+  .card.is-done .rsvp-intro, .card.is-done .note { display: none; }
+  .card.is-done .thanks { margin-top: 0; }
+  .card.is-done .thanks h3 { font-size: clamp(2.2rem, 6vw, 2.8rem); font-weight: 300; }
   .thanks h3 { font-family: var(--display); font-weight: 400; font-size: 1.9rem; color: var(--navy); margin: 0 0 .5rem; }
   .thanks p { color: var(--ink-soft); }
 
@@ -466,10 +470,12 @@
       <svg class="corner tr" aria-hidden="true"><use href="#corner"/></svg>
       <svg class="corner bl" aria-hidden="true"><use href="#corner"/></svg>
       <svg class="corner br" aria-hidden="true"><use href="#corner"/></svg>
-      <p class="eyebrow">RSVP</p>
-      <h2>Can you make it?</h2>
-      <div class="rule" aria-hidden="true"><span>❦</span></div>
-      <p class="deadline">Please let us know by<br><em>Saturday, 30 January 2027</em></p>
+      <div class="rsvp-intro">
+        <p class="eyebrow">RSVP</p>
+        <h2>Can you make it?</h2>
+        <div class="rule" aria-hidden="true"><span>❦</span></div>
+        <p class="deadline">Please let us know by<br><em>Saturday, 30 January 2027</em></p>
+      </div>
       <form class="rsvp-form" id="rsvp-form" name="rsvp" method="POST">
         <p class="hp" aria-hidden="true"><label>Leave this empty <input name="bot-field" tabindex="-1" autocomplete="off"></label></p>
         <fieldset class="choice">
@@ -595,6 +601,7 @@
       form.hidden = true;
       thanks.hidden = false;
       document.getElementById("addcal").hidden = !attending;
+      form.closest(".card").classList.add("is-done");
       thanks.scrollIntoView({ behavior: "smooth", block: "center" });
     } catch (err) {
       statusEl.textContent = "Sorry, your RSVP didn’t go through. Please check your connection and try again.";
