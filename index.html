@@ -307,6 +307,15 @@
   /* personal invitations */
   .invite-loading { margin: 2.4rem auto 0 !important; font-style: italic; color: var(--ink-soft); }
   .invite-note { margin: 0 !important; text-align: center; font-style: italic; font-size: 1rem; color: var(--ink-soft); }
+  .previous { margin-top: 2rem; }
+  .previous__lead { margin: 0 0 1rem !important; font-size: .74rem; letter-spacing: .26em; text-transform: uppercase; color: var(--oak); }
+  .previous__list { list-style: none; margin: 0 auto; padding: 0; max-width: 380px; display: grid; gap: 10px; text-align: left; }
+  .previous__list li { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding-bottom: 10px; border-bottom: 1px dotted rgba(168,132,63,.45); }
+  .previous__list b { min-width: 0; font-family: var(--display); font-weight: 500; font-size: 1.3rem; color: var(--navy); }
+  .previous__list span { flex: none; font-style: italic; color: var(--ink-soft); }
+  .previous__list span.is-yes { color: var(--oak); }
+  .previous__note { margin-top: 1rem !important; font-style: italic; color: var(--ink-soft); }
+  .previous .btn { margin-top: 1.8rem; cursor: pointer; font-family: var(--body); }
   .party__list { display: grid; gap: 18px; }
   .party__row { display: grid; gap: 8px; }
   .party__name { font-family: var(--display); font-weight: 500; font-size: 1.35rem; line-height: 1.2; color: var(--navy); }
@@ -485,6 +494,12 @@
         <p class="deadline">Please let us know by<br><em>Thursday, 31 December 2026</em></p>
       </div>
       <p class="invite-loading" id="invite-loading" hidden>Finding your invitation…</p>
+      <div class="previous" id="previous" hidden>
+        <p class="previous__lead">You told us</p>
+        <ul class="previous__list" id="previous-list"></ul>
+        <p class="previous__note" id="previous-note" hidden></p>
+        <button type="button" class="btn" id="change-answer">Change my answer</button>
+      </div>
       <form class="rsvp-form" id="rsvp-form" name="rsvp" method="POST">
         <input type="hidden" name="invite" id="rsvp-invite" disabled>
         <p class="invite-note" id="invite-note" hidden></p>
@@ -611,6 +626,8 @@
   // Personal invitation links: ?invite=CODE
   const inviteCode = (new URLSearchParams(location.search).get("invite") || "").trim().toLowerCase();
   const SAMPLE_INVITE = { code: "demo", name: "Alex & Tash", guests: ["Alex", "Tash"], plusOne: false, replied: false };
+  const SAMPLE_REPLIED = { code: "demo", name: "Alex & Tash", guests: ["Alex", "Tash"], plusOne: false, replied: true,
+    previous: { answers: ["Yes", "No"], plusOne: "", plusOneName: "", email: "alex@example.com", note: "Alex is vegetarian" } };
   const inviteNote = document.getElementById("invite-note");
   const plusField = document.getElementById("plusone-field");
   let invite = null;
@@ -684,6 +701,57 @@
     }
   }
 
+  const previousBox = document.getElementById("previous");
+
+  // A returning guest sees what they told us, with a button to change it
+  function showPrevious(inv) {
+    const p = inv.previous;
+    const list = document.getElementById("previous-list");
+    list.replaceChildren();
+    const add = (who, yes) => {
+      const li = document.createElement("li");
+      const b = document.createElement("b");
+      b.textContent = who;
+      const span = document.createElement("span");
+      span.textContent = yes ? "Coming" : "Can’t make it";
+      if (yes) span.className = "is-yes";
+      li.append(b, span);
+      list.append(li);
+    };
+    inv.guests.forEach((g, i) => { if (p.answers[i]) add(g, p.answers[i] === "Yes"); });
+    if (inv.plusOne && p.plusOne) {
+      add(p.plusOne === "Yes" && p.plusOneName ? `${p.plusOneName} (plus one)` : "Your plus one", p.plusOne === "Yes");
+    }
+    const note = document.getElementById("previous-note");
+    note.textContent = p.note ? `“${p.note}”` : "";
+    note.hidden = !p.note;
+    form.hidden = true;
+    inviteNote.hidden = true;
+    previousBox.hidden = false;
+  }
+
+  document.getElementById("change-answer").addEventListener("click", () => {
+    const p = invite && invite.previous;
+    if (!p) return;
+    invite.guests.forEach((g, i) => {
+      const r = p.answers[i] && form.querySelector(`input[name="guest_${i}"][value="${p.answers[i]}"]`);
+      if (r) r.checked = true;
+    });
+    if (invite.plusOne && p.plusOne) {
+      const r = form.querySelector(`input[name="plusone"][value="${p.plusOne}"]`);
+      if (r) r.checked = true;
+      setPlusOne(p.plusOne === "Yes");
+      document.getElementById("rsvp-plusone-name").value = p.plusOneName || "";
+    }
+    form.elements.email.value = p.email || "";
+    form.elements.message.value = p.note || "";
+    previousBox.hidden = true;
+    form.hidden = false;
+    inviteNote.textContent = "Sending this again will update your answer.";
+    inviteNote.hidden = false;
+    form.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+
   function showReplied() {
     inviteNote.textContent = "You’ve already replied. Sending again will update your answer.";
     inviteNote.hidden = false;
@@ -709,7 +777,10 @@
     code.value = inv.code;
     code.disabled = false;
     inviteNote.hidden = true;
-    if (inv.replied) showReplied();
+    previousBox.hidden = true;
+    form.hidden = false;
+    if (inv.replied && inv.previous) showPrevious(inv);
+    else if (inv.replied) showReplied();
   }
 
   // Back to the general form (e.g. the code isn't on the guest list)
@@ -727,6 +798,8 @@
     code.value = "";
     code.disabled = true;
     heroGreeting.hidden = true;
+    previousBox.hidden = true;
+    form.hidden = false;
     inviteNote.textContent = message;
     inviteNote.hidden = false;
   }
@@ -735,12 +808,17 @@
   (async () => {
     if (PREVIEW) {
       if (location.hash === "#invite-demo") useInvite(SAMPLE_INVITE);
+      if (location.hash === "#invite-demo-replied") useInvite(SAMPLE_REPLIED);
       return;
     }
     if (!inviteCode) return;
 
     // 1) Show names straight away if the link (or this device) already has them
-    const quick = inviteFromLink() || inviteFromCache();
+    const fromLink = inviteFromLink(), cached = inviteFromCache();
+    let quick = fromLink || cached;
+    if (fromLink && cached && cached.guests.join("|") === fromLink.guests.join("|")) {
+      quick = Object.assign({}, fromLink, { replied: cached.replied, previous: cached.previous });
+    }
     const loading = document.getElementById("invite-loading");
     if (quick) {
       useInvite(quick);
@@ -753,14 +831,19 @@
 
     // 2) Check with the guest list in the background
     const fresh = await lookupInvite();
-    loading.hidden = true;
-    form.hidden = false;
+    if (!quick) {
+      loading.hidden = true;
+      form.hidden = false;
+    }
     if (fresh) {
       saveToCache(fresh);
       const changed = !quick || fresh.guests.join("|") !== quick.guests.join("|") || fresh.plusOne !== quick.plusOne;
-      const answered = document.querySelector("#party-list input:checked");
-      if (changed && !answered) useInvite(fresh);
-      else if (fresh.replied) showReplied();
+      const answered = !form.hidden && document.querySelector("#party-list input:checked");
+      if (answered) {
+        if (fresh.replied) showReplied();
+      } else if (changed || fresh.replied !== !!invite.replied || JSON.stringify(fresh.previous) !== JSON.stringify(invite.previous)) {
+        useInvite(fresh);
+      }
     } else if (fresh === null) {
       forgetCache();
       clearInvite("We couldn’t find that invitation link, but you can still RSVP below.");
@@ -807,6 +890,17 @@
         const res = await fetch(RSVP_ENDPOINT, { method: "POST", body: new URLSearchParams(data) });
         const reply = await res.json();
         if (!reply.ok) throw new Error(reply.error || "Not saved");
+      }
+      if (invite) {
+        invite.replied = true;
+        invite.previous = {
+          answers: invite.guests.map((g, i) => data.get("guest_" + i) || ""),
+          plusOne: invite.plusOne ? (data.get("plusone") || "") : "",
+          plusOneName: String(data.get("plusone_name") || "").trim(),
+          email: String(data.get("email") || "").trim(),
+          note: String(data.get("message") || "").trim()
+        };
+        saveToCache(invite);
       }
       thanks.querySelector("h3").textContent = heading;
       thanks.querySelector("p").textContent = message + (PREVIEW ? " (This is a preview, so nothing was sent.)" : "");

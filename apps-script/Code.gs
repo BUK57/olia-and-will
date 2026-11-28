@@ -43,10 +43,9 @@ function doGet(e) {
   if (!found) return json_({ ok: false, error: 'Invitation not found' });
 
   const inv = found.invite;
-  return json_({
-    ok: true,
-    invite: { code: inv.code, name: inv.name, guests: inv.guests, plusOne: inv.plusOne, replied: inv.replied }
-  });
+  const out = { code: inv.code, name: inv.name, guests: inv.guests, plusOne: inv.plusOne, replied: inv.replied };
+  if (inv.replied) out.previous = previousAnswer_(found);
+  return json_({ ok: true, invite: out });
 }
 
 /* ---------------- Replies (POST) ---------------- */
@@ -139,6 +138,7 @@ function findInvite_(code) {
     return {
       sheet: sheet,
       row: i + 2,
+      values: r,
       invite: {
         code: code,
         guests: guests,
@@ -149,6 +149,26 @@ function findInvite_(code) {
     };
   }
   return null;
+}
+
+// The invitation's latest saved answer, read back from its Invites row,
+// so a returning guest can see (and change) what they told us.
+function previousAnswer_(found) {
+  const r = found.values, inv = found.invite;
+  const comingText = String(r[6] || ''), notComingText = String(r[7] || '');
+  const split = s => s.split(',').map(x => x.trim()).filter(Boolean);
+  const coming = split(comingText), notComing = split(notComingText);
+  const answers = inv.guests.map(g => coming.indexOf(g) >= 0 ? 'Yes' : notComing.indexOf(g) >= 0 ? 'No' : '');
+  // The plus one is always saved last, as "Name (guest of …)" or "Guest of …"
+  let plusOne = '', plusOneName = '';
+  if (inv.plusOne) {
+    const named = comingText.match(/(?:^|, )([^,]+?) \(guest of [^)]*\)$/);
+    if (named) { plusOne = 'Yes'; plusOneName = named[1].trim(); }
+    else if (/(?:^|, )Guest of /.test(comingText)) plusOne = 'Yes';
+    else plusOne = 'No';
+  }
+  return { answers: answers, plusOne: plusOne, plusOneName: plusOneName,
+           email: String(r[9] || ''), note: String(r[10] || '') };
 }
 
 // "Anna" / "Anna & Tom" / "Anna, Tom & Sam"
