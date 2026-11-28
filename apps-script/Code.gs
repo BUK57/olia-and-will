@@ -5,11 +5,14 @@
  * To update an existing deployment (keeps the same URL):
  *   Deploy → Manage deployments → pencil icon → Version: New version → Deploy
  *
- * Two kinds of RSVP arrive here:
+ * Everything is saved in the planning spreadsheet (PLANNING_SHEET_ID):
  *  1. General link: one row on the "RSVPs" tab.
  *  2. Personal invite link (?invite=CODE): one row on the "Invite replies" tab,
- *     and that invitation's row on the planning sheet's "Invites" tab is updated
+ *     and that invitation's row on the "Invites" tab is updated
  *     (Replied, Coming, Not coming, Headcount, Email, Note).
+ *
+ * Moving from the old setup? Run copyEarlierReplies() once from the Apps Script
+ * editor to copy replies saved in the spreadsheet this script is attached to.
  *
  * The page also asks this script (doGet with ?invite=CODE) for one invitation's
  * names, so the guest list itself never sits on the public website.
@@ -68,7 +71,7 @@ function doPost(e) {
 function saveGeneralReply_(p) {
   if (!p.name || !p.attending) return json_({ ok: false, error: 'Missing name or answer' });
 
-  const sheet = getTab_(SpreadsheetApp.getActiveSpreadsheet(), SHEET_NAME, HEADERS);
+  const sheet = getTab_(planning_(), SHEET_NAME, HEADERS);
   const row = [new Date(), clean_(p.attending), clean_(p.name), clean_(p.email),
                clean_(p.other_guests), clean_(p.dietary), clean_(p.message)];
   sheet.appendRow(row);
@@ -102,8 +105,8 @@ function saveInviteReply_(p) {
   const comingText = coming.join(', ');
   const notComingText = notComing.join(', ');
 
-  // 1) Log the reply in this (RSVP) spreadsheet.
-  const log = getTab_(SpreadsheetApp.getActiveSpreadsheet(), INVITE_REPLIES_TAB, INVITE_HEADERS);
+  // 1) Log the reply on the planning spreadsheet's "Invite replies" tab.
+  const log = getTab_(found.sheet.getParent(), INVITE_REPLIES_TAB, INVITE_HEADERS);
   log.appendRow([now, inv.code, inv.name, comingText, notComingText, coming.length, clean_(p.email), clean_(p.message)]);
 
   // 2) Update the invitation's status on the planning sheet (latest reply wins).
@@ -119,9 +122,13 @@ function saveInviteReply_(p) {
 
 /* ---------------- Helpers ---------------- */
 
+function planning_() {
+  return SpreadsheetApp.openById(PLANNING_SHEET_ID);
+}
+
 function findInvite_(code) {
   if (!/^[a-z0-9]{4,12}$/.test(code)) return null;
-  const sheet = SpreadsheetApp.openById(PLANNING_SHEET_ID).getSheetByName(INVITES_TAB);
+  const sheet = planning_().getSheetByName(INVITES_TAB);
   if (!sheet) return null;
   const values = sheet.getRange(2, 1, Math.max(sheet.getLastRow() - 1, 1), 11).getDisplayValues();
   for (let i = 0; i < values.length; i++) {
@@ -174,4 +181,26 @@ function clean_(value) {
 
 function json_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
+
+/* ---------------- One-off move from the old RSVP spreadsheet ---------------- */
+
+// Run once by hand (select it in the toolbar, then Run). Copies any replies saved
+// in the spreadsheet this script is attached to into the planning spreadsheet.
+// Safe to run again: rows already copied are skipped.
+function copyEarlierReplies() {
+  const from = SpreadsheetApp.getActiveSpreadsheet();
+  const to = planning_();
+  if (from.getId() === to.getId()) return Logger.log('Already using the planning spreadsheet; nothing to copy.');
+  [[SHEET_NAME, HEADERS], [INVITE_REPLIES_TAB, INVITE_HEADERS]].forEach(([name, headers]) => {
+    const src = from.getSheetByName(name);
+    if (!src || src.getLastRow() < 2) return Logger.log(`${name}: nothing to copy`);
+    const rows = src.getRange(2, 1, src.getLastRow() - 1, headers.length).getValues();
+    const dest = getTab_(to, name, headers);
+    const seen = new Set(dest.getLastRow() < 2 ? [] :
+      dest.getRange(2, 1, dest.getLastRow() - 1, headers.length).getValues().map(r => JSON.stringify(r)));
+    const fresh = rows.filter(r => !seen.has(JSON.stringify(r)));
+    if (fresh.length) dest.getRange(dest.getLastRow() + 1, 1, fresh.length, headers.length).setValues(fresh);
+    Logger.log(`${name}: copied ${fresh.length} of ${rows.length} rows`);
+  });
 }
